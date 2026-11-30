@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flappy Cat - แมวเหมียวบินหลบท่อ</title>
+  <!-- Google Fonts: Prompt & Press Start 2P สำหรับฟอนต์พิกเซลและภาษาไทยที่คมชัด -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Prompt:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1e293b;
+      font-family: 'Prompt', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* กรอบตัวเกมที่ปรับขนาดอัตโนมัติตามหน้าจอทั้งมือถือและคอมพิวเตอร์ */
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 480px;
+      max-height: 850px;
+      background-color: #70c5ce;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (min-width: 500px) {
+      #game-container {
+        height: 94vh;
+        border: 4px solid #33261d;
+        border-radius: 18px;
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: manipulation;
+    }
+
+    /* แถบปุ่มควบคุมด้านบน (เปิด/ปิดเสียง และสลับกลางวัน/กลางคืน) */
+    .top-controls {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: #f8f0d8;
+      border: 3px solid #3a2618;
+      box-shadow: 0 4px 0 #3a2618, inset 0 2px 0 #ffffff;
+      border-radius: 10px;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #3a2618;
+    }
+
+    /* คะแนนขนาดใหญ่ตรงกลางด้านบนระหว่างเล่น */
+    #live-score {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 42px;
+      color: #ffffff;
+      text-shadow:
+        -3px -3px 0 #3a2618,
+         3px -3px 0 #3a2618,
+        -3px  3px 0 #3a2618,
+         3px  3px 0 #3a2618,
+         0px  6px 0 #3a2618;
+      z-index: 15;
+      pointer-events: none;
+      transition: transform 0.1s ease;
+    }
+
+    #live-score.pop {
+      transform: translateX(-50%) scale(1.22);
+    }
+
+    /* เลเยอร์หน้าจอ UI (หน้าเริ่มเกม / หน้าจบเกม) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    /* โลโก้เกม FLAPPY CAT */
+    .title-box {
+      text-align: center;
+      margin-bottom: 18px;
+      animation: floatTitle 1.8s ease-in-out infinite;
+    }
+
+    @keyframes floatTitle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .game-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 32px;
+      line-height: 1.25;
+      color: #ffd93b;
+      text-shadow:
+        -3px -3px 0 #3a2618,
+         3px -3px 0 #3a2618,
+        -3px  3px 0 #3a2618,
+         3px  3px 0 #3a2618,
+         0px  6px 0 #3a2618;
+      letter-spacing: 1px;
+    }
+
+    .game-subtitle {
+      display: inline-block;
+      margin-top: 8px;
+      background: #ff7a45;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      padding: 5px 14px;
+      border-radius: 10px;
+      border: 3px solid #3a2618;
+      box-shadow: 0 4px 0 #3a2618;
+    }
+
+    /* พื้นที่เว้นว่างให้แมวเหมียวบินโชว์ตรงกลางหน้าแรก */
+    .cat-showcase-spacer {
+      height: 115px;
+      width: 100%;
+    }
+
+    /* กล่องคำแนะนำการกดกระโดด */
+    .tap-hint {
+      background: rgba(255, 255, 255, 0.92);
+      border: 3px solid #3a2618;
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #3a2618;
+      box-shadow: 0 4px 0 #3a2618;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      animation: pulseHint 1.2s infinite;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    /* ปุ่มเรโทรพิกเซลขนาดใหญ่ */
+    .retro-btn {
+      pointer-events: auto;
+      font-family: 'Prompt', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      color: #ffffff;
+      background: linear-gradient(180deg, #74d628 0%, #52b018 100%);
+      border: 4px solid #3a2618;
+      border-radius: 14px;
+      padding: 12px 34px;
+      cursor: pointer;
+      text-shadow: 0 2px 0 #2b6308;
+      box-shadow: 0 6px 0 #3a2618, inset 0 3px 0 #a9f562;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .retro-btn:hover {
+      filter: brightness(1.05);
+    }
+
+    .retro-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #3a2618, inset 0 2px 0 #a9f562;
+    }
+
+    .retro-btn.orange {
+      background: linear-gradient(180deg, #ff9933 0%, #e66a15 100%);
+      text-shadow: 0 2px 0 #8a3500;
+      box-shadow: 0 6px 0 #3a2618, inset 0 3px 0 #ffc980;
+    }
+
+    /* แผ่นป้ายคะแนนเมื่อจบเกม (สไตล์ Flappy Bird คลาสสิก) */
+    .scoreboard-card {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 340px;
+      background: #ded895;
+      border: 4px solid #3a2618;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow:
+        0 8px 0 #3a2618,
+        inset 0 4px 0 #f4f0c2,
+        inset 0 -4px 0 #b8b068;
+      margin-bottom: 20px;
+    }
+
+    .gameover-banner {
+      font-family: 'Prompt', sans-serif;
+      font-weight: 800;
+      font-size: 34px;
+      color: #ff5938;
+      text-align: center;
+      margin-bottom: 12px;
+      text-shadow:
+        -3px -3px 0 #3a2618,
+         3px -3px 0 #3a2618,
+        -3px  3px 0 #3a2618,
+         3px  3px 0 #3a2618,
+         0px  5px 0 #3a2618;
+    }
+
+    .score-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* ช่องเหรียญรางวัลรูปอุ้งเท้าแมว */
+    .medal-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 110px;
+    }
+
+    .medal-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #7d6b38;
+      margin-bottom: 6px;
+    }
+
+    .medal-circle {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: #c5be7c;
+      border: 3px solid #8c8248;
+      box-shadow: inset 0 4px 6px rgba(0,0,0,0.2);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .medal-tier-text {
+      font-size: 11px;
+      font-weight: 800;
+      color: #543d18;
+      margin-top: 5px;
+      text-align: center;
+    }
+
+    /* ช่องตัวเลขคะแนนและสถิติสูงสุด */
+    .stats-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .stat-row {
+      text-align: right;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: #7d6b38;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .new-badge {
+      background: #ff3b30;
+      color: #fff;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 2px solid #3a2618;
+      font-weight: 800;
+    }
+
+    .stat-value {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 24px;
+      color: #ffffff;
+      margin-top: 3px;
+      text-shadow:
+        -2px -2px 0 #3a2618,
+         2px -2px 0 #3a2618,
+        -2px  2px 0 #3a2618,
+         2px  2px 0 #3a2618;
+    }
+
+    .best-home-pill {
+      margin-top: 14px;
+      background: rgba(58, 38, 24, 0.85);
+      color: #ffd93b;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 2px solid #ffd93b;
+    }
+
+    /* เอฟเฟกต์แสงแฟลชขาวเวลาชนท่อ */
+    #flash-screen {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 25;
+      transition: opacity 0.12s ease-out;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- แคนวาสหลักของเกม -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- เอฟเฟกต์แฟลชเมื่อชน -->
+  <div id="flash-screen"></div>
+
+  <!-- ปุ่มด้านบน: เปิด/ปิดเสียง และ สลับกลางวัน/กลางคืน -->
+  <div class="top-controls">
+    <button id="soundToggleBtn" class="icon-btn" title="เปิด/ปิดเสียง" aria-label="เปิดหรือปิดเสียง">
+      <!-- ไอคอนลำโพง SVG พิกเซล -->
+      <svg id="soundIconOn" width="24" height="24" viewBox="0 0 16 16" fill="none">
+        <path d="M2 6H5L9 2V14L5 10H2V6Z" fill="#ff9933" stroke="#3a2618" stroke-width="1.5"/>
+        <path d="M11 5C12.2 6.2 12.2 9.8 11 11" stroke="#3a2618" stroke-width="1.6" stroke-linecap="square"/>
+        <path d="M13 3C15 5.5 15 10.5 13 13" stroke="#3a2618" stroke-width="1.6" stroke-linecap="square"/>
+      </svg>
+      <svg id="soundIconOff" width="24" height="24" viewBox="0 0 16 16" fill="none" style="display:none;">
+        <path d="M2 6H5L9 2V14L5 10H2V6Z" fill="#9ca3af" stroke="#3a2618" stroke-width="1.5"/>
+        <path d="M11 6L15 10M15 6L11 10" stroke="#ef4444" stroke-width="1.8" stroke-linecap="square"/>
+      </svg>
+    </button>
+
+    <button id="themeToggleBtn" class="icon-btn" title="สลับกลางวัน/กลางคืน" aria-label="สลับฉากกลางวันหรือกลางคืน">
+      <!-- ไอคอนพระอาทิตย์ / พระจันทร์ -->
+      <svg id="sunIcon" width="24" height="24" viewBox="0 0 16 16" fill="none">
+        <rect x="5" y="5" width="6" height="6" fill="#ffd93b" stroke="#3a2618" stroke-width="1.4"/>
+        <path d="M8 1V3M8 13V15M1 8H3M13 8H15M3 3L4.5 4.5M11.5 11.5L13 13M13 3L11.5 4.5M4.5 11.5L3 13" stroke="#3a2618" stroke-width="1.5"/>
+      </svg>
+      <svg id="moonIcon" width="24" height="24" viewBox="0 0 16 16" fill="none" style="display:none;">
+        <path d="M10 2C6.5 2 4 4.8 4 8C4 11.2 6.5 14 10 14C11.4 14 12.6 13.5 13.6 12.7C10.8 12.5 8.6 10.4 8.6 7.6C8.6 5.2 10.2 3.2 12.4 2.4C11.7 2.1 10.9 2 10 2Z" fill="#fde047" stroke="#3a2618" stroke-width="1.4"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- คะแนนระหว่างเล่น -->
+  <div id="live-score" style="display:none;">0</div>
+
+  <!-- หน้าจอเริ่มต้น (START SCREEN) -->
+  <div id="start-overlay" class="overlay">
+    <div class="title-box">
+      <div class="game-title">FLAPPY<br>CAT</div>
+      <div class="game-subtitle">🐱 แมวเหมียวบินหลบท่อ</div>
+    </div>
+
+    <!-- ช่องว่างให้แมวเหมียวบน Canvas บินดุ๊กดิ๊กอยู่ตรงกลาง -->
+    <div class="cat-showcase-spacer"></div>
+
+    <div class="tap-hint">
+      <span>👆 แตะหน้าจอ หรือกด Spacebar เพื่อบิน</span>
+    </div>
+
+    <button id="startBtn" class="retro-btn">
+      <span>▶ เริ่มเล่น</span>
+    </button>
+
+    <div class="best-home-pill" id="homeBestScore">
+      🏆 สถิติสูงสุด: 0
+    </div>
+  </div>
+
+  <!-- หน้าจอจบเกม (GAME OVER SCREEN) -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="gameover-banner">จบเกม!</div>
+
+    <div class="scoreboard-card">
+      <div class="score-grid">
+        <!-- เหรียญรางวัลอุ้งเท้าแมว -->
+        <div class="medal-area">
+          <div class="medal-label">เหรียญรางวัล</div>
+          <div class="medal-circle" id="medalContainer">
+            <!-- วาด SVG เหรียญอุ้งเท้าด้วย JS -->
+          </div>
+          <div class="medal-tier-text" id="medalName">ยังไม่ได้รับ</div>
+        </div>
+
+        <!-- คะแนนและสถิติ -->
+        <div class="stats-area">
+          <div class="stat-row">
+            <div class="stat-label">คะแนน</div>
+            <div class="stat-value" id="finalScore">0</div>
+          </div>
+          <div class="stat-row">
+            <div class="stat-label">
+              <span id="newBestBadge" class="new-badge" style="display:none;">ใหม่!</span>
+              สถิติสูงสุด
+            </div>
+            <div class="stat-value" id="bestScore">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="restartBtn" class="retro-btn orange">
+      <span>↻ เล่นอีกครั้ง</span>
+    </button>
+  </div>
+</div>
+
+<script>
+  /**
+   * ระบบเสียงสังเคราะห์แบบ 8-Bit Retro (ใช้ Web Audio API ไม่ต้องพึ่งไฟล์เสียงภายนอก)
+   */
+  class RetroSoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          this.ctx = new AudioContext();
+        }
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+
+    // เสียงกระโดด / เหมียวเบาๆ สไตล์ 8-bit
+    playJump() {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(620, now + 0.11);
+
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    // เสียงเก็บคะแนนผ่านท่อ (ติ๊ง-ด่อง!)
+    playScore() {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(987.77, now);        // โน้ต B5
+      osc.frequency.setValueAtTime(1318.51, now + 0.07); // โน้ต E6
+
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    // เสียงเก็บปลาทูโบนัส (ประกายวิ้งๆ)
+    playFish() {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const notes = [587.33, 783.99, 1046.50, 1567.98];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.045);
+        gain.gain.setValueAtTime(0.13, now + i * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now + i * 0.045);
+        osc.stop(now + i * 0.045 + 0.12);
+      });
+    }
+
+    // เสียงชนท่อ / ตกพื้น (ตุ้บ!)
+    playHit() {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(45, now + 0.22);
+
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+  }
+
+  /**
+   * ตั้งค่าและตัวแปรหลักของเกม
+   */
+  const container = document.getElementById('game-container');
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const sound = new RetroSoundEngine();
+
+  // องค์ประกอบ UI
+  const startOverlay = document.getElementById('start-overlay');
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+  const liveScoreEl = document.getElementById('live-score');
+  const startBtn = document.getElementById('startBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const soundToggleBtn = document.getElementById('soundToggleBtn');
+  const themeToggleBtn = document.getElementById('themeToggleBtn');
+  const flashScreen = document.getElementById('flash-screen');
+
+  // ค่าคงที่ทางฟิสิกส์และขนาด (อ้างอิงตามความสูงมาตรฐาน 640px แล้วปรับสเกลอัตโนมัติ)
+  const LOGICAL_HEIGHT = 640;
+  let logicalWidth = 360;
+  let scaleRatio = 1;
+
+  // สถานะเกม: 'START' | 'PLAYING' | 'GAMEOVER'
+  let gameState = 'START';
+  let isNight = false;
+  let score = 0;
+  let bestScore = parseInt(localStorage.getItem('flappy_cat_best') || '0', 10);
+  let frameCount = 0;
+  let lastTime = 0;
+  let shakeTimer = 0;
+
+  // ข้อมูลพื้นดินและฉากหลัง
+  const GROUND_HEIGHT = 96;
+  let groundScrollX = 0;
+  let cityScrollX = 0;
+  let cloudScrollX = 0;
+
+  // ตัวละครแมวเหมียวพิกเซล
+  const cat = {
+    x: 95,
+    y: 280,
+    width: 44,
+    height: 34,
+    vy: 0,
+    gravity: 1380,       // แรงโน้มถ่วง (px/s^2)
+    jumpForce: -430,     // แรงกระโดด (px/s)
+    rotation: 0,
+    wingTimer: 0,
+    blinkTimer: 0,
+    isBlinking: false
+  };
+
+  // รายการท่อ ปลาทูโบนัส และอนุภาคเอฟเฟกต์
+  let pipes = [];
+  let fishes = [];
+  let particles = [];
+  let floatingTexts = [];
+
+  const PIPE_WIDTH = 66;
+  const PIPE_GAP = 148;
+  const PIPE_SPEED = 168;
+  const PIPE_SPAWN_INTERVAL = 1.62; // วินาที
+  let pipeSpawnTimer = 0;
+
+  // เมฆและตึกในฉากหลัง
+  const clouds = [
+    { x: 30, y: 85, scale: 1.1 },
+    { x: 185, y: 135, scale: 0.85 },
+    { x: 320, y: 70, scale: 1.25 },
+    { x: 470, y: 120, scale: 0.95 }
+  ];
+
+  const buildings = [
+    { w: 42, h: 115, windows: 4 },
+    { w: 54, h: 155, windows: 6 },
+    { w: 38, h: 95, windows: 3 },
+    { w: 60, h: 140, windows: 5 },
+    { w: 46, h: 110, windows: 4 },
+    { w: 52, h: 165, windows: 6 },
+    { w: 40, h: 100, windows: 3 }
+  ];
+
+  // ดาวสำหรับโหมดกลางคืน
+  const stars = Array.from({ length: 28 }, (_, i) => ({
+    x: (i * 73) % 500,
+    y: 25 + ((i * 47) % 250),
+    size: i % 3 === 0 ? 3 : 2,
+    phase: i * 0.7
+  }));
+
+  /**
+   * ปรับขนาด Canvas ให้คมชัดระดับ Retina / High-DPI และพอดีกับหน้าจอเสมอ
+   */
+  function resizeCanvas() {
+    const rect = container.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+
+    scaleRatio = rect.height / LOGICAL_HEIGHT;
+    logicalWidth = rect.width / scaleRatio;
+
+    ctx.setTransform(scaleRatio * dpr, 0, 0, scaleRatio * dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    // จัดตำแหน่ง X ของแมวให้อยู่ฝั่งซ้ายอย่างเหมาะสม
+    cat.x = Math.max(72, Math.min(logicalWidth * 0.28, 125));
+    if (gameState === 'START') {
+      cat.y = LOGICAL_HEIGHT * 0.45;
+    }
+  }
+
+  /**
+   * วาดสไปรต์แมวเหมียวพิกเซลอาร์ตสุดน่ารัก (วาดด้วยกริดพิกเซลคมกริบ)
+   */
+  function drawPixelCat(ctx, x, y, rotation, wingState, isBlinking) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    // ขนาด 1 บล็อกพิกเซล = 2.6px เพื่อให้ดูเป็นพิกเซลอาร์ตชัดเจนเหมือน Flappy Bird
+    const p = 2.6;
+    // จุดกึ่งกลางตัวแมว (กริด 18x14)
+    const ox = -9 * p;
+    const oy = -7 * p;
+
+    const drawRect = (gx, gy, gw, gh, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        Math.round(ox + gx * p),
+        Math.round(oy + gy * p),
+        Math.ceil(gw * p),
+        Math.ceil(gh * p)
+      );
+    };
+
+    const outline = '#3a2618';
+    const furMain = '#ffb84d';   // สีส้มทองน่ารัก
+    const furLight = '#ffe4a3';  // สีครีมอ่อนตรงแก้ม/พุง
+    const furStripe = '#e07a16'; // ลายเสือส้มเข้ม
+    const earPink = '#ff8fa3';   // สีชมพูในหู
+    const cheekPink = '#ff758f'; // แก้มแดง
+
+    // 1. หางแมวดุ๊กดิ๊กด้านหลัง
+    const tailOffset = wingState === 1 ? -1 : 1;
+    drawRect(-2, 4 + tailOffset, 3, 2, outline);
+    drawRect(-3, 2 + tailOffset, 2, 3, outline);
+    drawRect(-2, 3 + tailOffset, 2, 2, furMain);
+
+    // 2. เส้นขอบตัวแมวและหู 2 ข้าง
+    // หูซ้าย-ขวา
+    drawRect(3, 0, 3, 2, outline);
+    drawRect(11, 0, 3, 2, outline);
+    drawRect(2, 2, 13, 2, outline);
+    // ลำตัวอ้วนกลม
+    drawRect(1, 4, 15, 7, outline);
+    drawRect(2, 11, 13, 2, outline);
+    // อุ้งเท้าเล็กๆ ด้านล่าง
+    drawRect(4, 13, 3, 1, outline);
+    drawRect(10, 13, 3, 1, outline);
+
+    // 3. เติมสีขนแมวด้านใน
+    drawRect(3, 1, 2, 2, furMain);
+    drawRect(12, 1, 2, 2, furMain);
+    // สีชมพูในใบหู
+    drawRect(4, 2, 1, 1, earPink);
+    drawRect(12, 2, 1, 1, earPink);
+
+    // หัวและลำตัว
+    drawRect(3, 3, 11, 8, furMain);
+    drawRect(2, 5, 13, 5, furMain);
+    drawRect(4, 11, 9, 1, furMain);
+
+    // พุงและปากสีครีมอ่อน
+    drawRect(8, 8, 6, 3, furLight);
+    drawRect(5, 10, 6, 2, furLight);
+
+    // ลายแมวสลิดบนหน้าผากและหลัง
+    drawRect(7, 3, 1, 2, furStripe);
+    drawRect(9, 3, 1, 2, furStripe);
+    drawRect(3, 6, 2, 1, furStripe);
+    drawRect(3, 8, 2, 1, furStripe);
+
+    // 4. ดวงตา จมูก และหนวดแมว
+    if (gameState === 'GAMEOVER') {
+      // ตาเป็นรูปกากบาท X_X ตอนชนท่อ
+      drawRect(11, 5, 1, 1, outline);
+      drawRect(13, 5, 1, 1, outline);
+      drawRect(12, 6, 1, 1, outline);
+      drawRect(11, 7, 1, 1, outline);
+      drawRect(13, 7, 1, 1, outline);
+    } else if (isBlinking) {
+      // กระพริบตา
+      drawRect(11, 6, 3, 1, outline);
+    } else {
+      // ตากลมโตแบ๊วๆ พร้อมประกายตาขาว
+      drawRect(11, 5, 3, 3, outline);
+      drawRect(11, 5, 1, 1, '#ffffff');
+    }
+
+    // แก้มชมพูระเรื่อ
+    drawRect(9, 8, 2, 1, cheekPink);
+    // จมูกชมพูเล็กๆ
+    drawRect(14, 7, 1, 1, '#ff5c8a');
+    // ปากแมวเหมียว (w)
+    drawRect(13, 9, 1, 1, outline);
+    drawRect(14, 8, 1, 1, outline);
+
+    // หนวดแมว 2 เส้น
+    drawRect(15, 7, 2, 1, outline);
+    drawRect(15, 9, 2, 1, outline);
+
+    // 5. ปีกนางฟ้าจิ๋วสีขาวกระพือตอนบิน (เพิ่มความน่ารักสไตล์ Flappy)
+    if (wingState === 1) {
+      // ปีกยกขึ้น
+      drawRect(4, 5, 4, 3, outline);
+      drawRect(5, 5, 2, 2, '#ffffff');
+    } else {
+      // ปีกกางลง
+      drawRect(4, 7, 4, 3, outline);
+      drawRect(5, 8, 2, 1, '#ffffff');
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * วาดท่อสีเขียวสไตล์พิกเซลอาร์ตคลาสสิก (เหมือนในภาพตัวอย่าง)
+   */
+  function drawPixelPipe(ctx, x, topHeight, bottomY) {
+    const capHeight = 26;
+    const capOverhang = 5;
+    const outline = '#2d1e12';
+
+    const drawSinglePipe = (px, py, pw, ph, isTop) => {
+      if (ph <= 0) return;
+
+      // พื้นสีเขียวหลักของท่อ
+      ctx.fillStyle = '#73bf2e';
+      ctx.fillRect(px, py, pw, ph);
+
+      // แถบไฮไลท์แสงสว่างด้านซ้าย
+      ctx.fillStyle = '#9ce659';
+      ctx.fillRect(px + 5, py, 8, ph);
+      ctx.fillRect(px + 16, py, 3, ph);
+
+      // แถบเงาเข้มด้านขวา
+      ctx.fillStyle = '#558c22';
+      ctx.fillRect(px + pw - 14, py, 14, ph);
+      ctx.fillStyle = '#3f6b16';
+      ctx.fillRect(px + pw - 6, py, 6, ph);
+
+      // เส้นขอบพิกเซลสีน้ำตาลเข้ม
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(px + 1.5, py + 1.5, pw - 3, ph - 3);
+
+      // หัวท่อ (Rim Cap)
+      const capX = px - capOverhang;
+      const capW = pw + capOverhang * 2;
+      const capY = isTop ? py + ph - capHeight : py;
+
+      ctx.fillStyle = '#73bf2e';
+      ctx.fillRect(capX, capY, capW, capHeight);
+
+      // ไฮไลท์หัวท่อ
+      ctx.fillStyle = '#b4f576';
+      ctx.fillRect(capX + 5, capY + 3, 9, capHeight - 6);
+      ctx.fillRect(capX + 17, capY + 3, 3, capHeight - 6);
+
+      // เงาหัวท่อ
+      ctx.fillStyle = '#558c22';
+      ctx.fillRect(capX + capW - 15, capY + 3, 15, capHeight - 6);
+      ctx.fillStyle = '#3f6b16';
+      ctx.fillRect(capX + capW - 7, capY + 3, 7, capHeight - 6);
+
+      // เส้นขอบหัวท่อ
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(capX + 1.5, capY + 1.5, capW - 3, capHeight - 3);
+    };
+
+    // ท่อบน
+    drawSinglePipe(x, -4, PIPE_WIDTH, topHeight + 4, true);
+    // ท่อล่าง
+    const bottomHeight = LOGICAL_HEIGHT - GROUND_HEIGHT - bottomY;
+    drawSinglePipe(x, bottomY, PIPE_WIDTH, bottomHeight + 4, false);
+  }
+
+  /**
+   * วาดปลาทูพิกเซลจิ๋ว (โบนัสเพิ่มประกายความน่ารัก)
+   */
+  function drawPixelFish(ctx, fish) {
+    ctx.save();
+    ctx.translate(fish.x, fish.y + Math.sin(frameCount * 0.1 + fish.phase) * 5);
+    const p = 2.4;
+    const ox = -6 * p;
+    const oy = -4 * p;
+
+    const r = (gx, gy, gw, gh, c) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(ox + gx * p, oy + gy * p, gw * p, gh * p);
+    };
+
+    // ขอบปลา
+    r(1, 2, 2, 4, '#2d1e12');
+    r(3, 1, 6, 6, '#2d1e12');
+    r(9, 2, 2, 4, '#2d1e12');
+    // ตัวปลาสีฟ้าเงิน
+    r(4, 2, 5, 4, '#60a5fa');
+    r(4, 4, 5, 2, '#dbeafe');
+    // หางปลา
+    r(1, 3, 2, 2, '#3b82f6');
+    // ตาปลา
+    r(8, 3, 1, 1, '#2d1e12');
+
+    ctx.restore();
+  }
+
+  /**
+   * วาดฉากหลัง (ท้องฟ้า เมฆพิกเซล เมืองพาสเทล พุ่มไม้ และพื้นหญ้าเลื่อน)
+   */
+  function drawBackground(ctx) {
+    // 1. ท้องฟ้า (กลางวันสีฟ้าสดใสเหมือนภาพต้นฉบับ / กลางคืนสีน้ำเงินเข้ม)
+    ctx.fillStyle = isNight ? '#1b263b' : '#70c5ce';
+    ctx.fillRect(0, 0, logicalWidth, LOGICAL_HEIGHT);
+
+    // ดวงดาวในโหมดกลางคืน
+    if (isNight) {
+      stars.forEach(star => {
+        const alpha = 0.45 + 0.55 * Math.abs(Math.sin(frameCount * 0.04 + star.phase));
+        ctx.fillStyle = `rgba(255, 250, 205, ${alpha})`;
+        const sx = (star.x % (logicalWidth + 20));
+        ctx.fillRect(sx, star.y, star.size, star.size);
+      });
+    }
+
+    // 2. ก้อนเมฆพิกเซลสีขาวฟูฟ่อง
+    const cloudColor = isNight ? '#334155' : '#ffffff';
+    const cloudShadow = isNight ? '#1e293b' : '#d8f3f7';
+    clouds.forEach(c => {
+      const span = logicalWidth + 140;
+      const cx = ((c.x - cloudScrollX) % span + span) % span - 70;
+      const cy = c.y;
+      const s = c.scale;
+
+      ctx.fillStyle = cloudShadow;
+      ctx.fillRect(cx, cy + 16 * s, 68 * s, 10 * s);
+
+      ctx.fillStyle = cloudColor;
+      ctx.fillRect(cx, cy + 10 * s, 68 * s, 12 * s);
+      ctx.fillRect(cx + 10 * s, cy + 2 * s, 44 * s, 12 * s);
+      ctx.fillRect(cx + 22 * s, cy - 5 * s, 22 * s, 10 * s);
+    });
+
+    // 3. เส้นขอบฟ้าเมืองพาสเทล (Cityscape Silhouette)
+    const groundY = LOGICAL_HEIGHT - GROUND_HEIGHT;
+    const buildingCycleW = buildings.reduce((sum, b) => sum + b.w + 6, 0);
+    const bldgColor = isNight ? '#283852' : '#a8e0d8';
+    const bldgBorder = isNight ? '#1e2b40' : '#8ac9c0';
+    const winColor = isNight ? '#fde047' : '#d2f4ef';
+
+    let startX = - (cityScrollX % buildingCycleW);
+    while (startX < logicalWidth + buildingCycleW) {
+      let curX = startX;
+      for (const b of buildings) {
+        const bx = Math.round(curX);
+        const by = groundY - b.h;
+
+        ctx.fillStyle = bldgColor;
+        ctx.fillRect(bx, by, b.w, b.h);
+
+        ctx.fillStyle = bldgBorder;
+        ctx.fillRect(bx + b.w - 6, by, 6, b.h);
+
+        // หน้าต่างตึกพิกเซล
+        ctx.fillStyle = winColor;
+        for (let r = 0; r < b.windows; r++) {
+          for (let col = 0; col < 2; col++) {
+            ctx.fillRect(bx + 8 + col * 14, by + 12 + r * 18, 7, 10);
+          }
+        }
+        curX += b.w + 6;
+      }
+      startX += buildingCycleW;
+    }
+
+    // 4. พุ่มไม้สีเขียวเหนือพื้นดิน
+    const bushColor = isNight ? '#2d6a4f' : '#83d957';
+    const bushHighlight = isNight ? '#40916c' : '#a3eb75';
+    const bushStep = 44;
+    const bushOffset = (groundScrollX * 0.5) % bushStep;
+    for (let bx = -bushStep - bushOffset; bx < logicalWidth + bushStep; bx += bushStep) {
+      ctx.fillStyle = bushColor;
+      ctx.fillRect(bx, groundY - 22, 46, 22);
+      ctx.fillRect(bx + 8, groundY - 30, 30, 10);
+      ctx.fillStyle = bushHighlight;
+      ctx.fillRect(bx + 12, groundY - 27, 14, 4);
+    }
+  }
+
+  /**
+   * วาดพื้นดินและแถบหญ้าลายเฉียงเลื่อน (เหมือนในเกมต้นฉบับ)
+   */
+  function drawGround(ctx) {
+    const groundY = LOGICAL_HEIGHT - GROUND_HEIGHT;
+
+    // เส้นขอบบนสุดของพื้น
+    ctx.fillStyle = '#3a2618';
+    ctx.fillRect(0, groundY, logicalWidth, 4);
+
+    // แถบหญ้าสีเขียวสด
+    ctx.fillStyle = '#73bf2e';
+    ctx.fillRect(0, groundY + 4, logicalWidth, 16);
+
+    // ลายเฉียงสีเขียวอ่อนบนแถบหญ้าที่เลื่อนไปทางซ้าย
+    ctx.fillStyle = '#9ce659';
+    const stripeW = 24;
+    const offset = groundScrollX % stripeW;
+    for (let gx = -stripeW - offset; gx < logicalWidth + stripeW; gx += stripeW) {
+      ctx.beginPath();
+      ctx.moveTo(gx + 8, groundY + 4);
+      ctx.lineTo(gx + 20, groundY + 4);
+      ctx.lineTo(gx + 12, groundY + 20);
+      ctx.lineTo(gx, groundY + 20);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // เส้นขอบใต้หญ้า
+    ctx.fillStyle = '#3a2618';
+    ctx.fillRect(0, groundY + 20, logicalWidth, 3);
+    ctx.fillStyle = '#d4a359';
+    ctx.fillRect(0, groundY + 23, logicalWidth, 4);
+
+    // พื้นดินสีครีมทรายด้านล่าง
+    ctx.fillStyle = '#ded895';
+    ctx.fillRect(0, groundY + 27, logicalWidth, GROUND_HEIGHT - 27);
+
+    // ลวดลายพิกเซลบนพื้นดินเล็กน้อย
+    ctx.fillStyle = '#c9c177';
+    for (let dx = -stripeW - offset; dx < logicalWidth + stripeW; dx += 48) {
+      ctx.fillRect(dx + 10, groundY + 40, 14, 5);
+      ctx.fillRect(dx + 30, groundY + 62, 18, 5);
+    }
+  }
+
+  /**
+   * สร้างอนุภาคเอฟเฟกต์ (ดาววิ้งๆ / ควันอุ้งเท้าตอนกระโดด)
+   */
+  function spawnParticles(x, y, color, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+      const speed = 40 + Math.random() * 75;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed - 30,
+        vy: Math.sin(angle) * speed,
+        size: 4 + Math.floor(Math.random() * 4),
+        color,
+        life: 0.45 + Math.random() * 0.2,
+        maxLife: 0.65
+      });
+    }
+  }
+
+  /**
+   * ฟังก์ชันสั่งให้แมวกระโดด / เริ่มเกม
+   */
+  function handleAction() {
+    if (gameState === 'START') {
+      startGame();
+      return;
+    }
+
+    if (gameState === 'PLAYING') {
+      cat.vy = cat.jumpForce;
+      cat.wingTimer = 0.22;
+      sound.playJump();
+      spawnParticles(cat.x - 10, cat.y + 8, '#ffffff', 5);
+    }
+  }
+
+  /**
+   * เริ่มต้นรอบการเล่นใหม่
+   */
+  function startGame() {
+    sound.init();
+    gameState = 'PLAYING';
+    score = 0;
+    pipes = [];
+    fishes = [];
+    particles = [];
+    floatingTexts = [];
+    pipeSpawnTimer = 0.4; // ท่อแรกมาไวกำลังดี
+
+    cat.y = LOGICAL_HEIGHT * 0.44;
+    cat.vy = cat.jumpForce;
+    cat.rotation = -0.35;
+    cat.wingTimer = 0.25;
+
+    liveScoreEl.textContent = '0';
+    liveScoreEl.style.display = 'block';
+    startOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+
+    sound.playJump();
+    spawnParticles(cat.x - 10, cat.y + 8, '#ffe4a3', 6);
+  }
+
+  /**
+   * สร้างท่อใหม่พร้อมปลาทูโบนัสเป็นระยะ
+   */
+  function spawnPipe() {
+    const minTop = 68;
+    const maxTop = LOGICAL_HEIGHT - GROUND_HEIGHT - PIPE_GAP - 68;
+    const topHeight = Math.floor(minTop + Math.random() * (maxTop - minTop));
+    const bottomY = topHeight + PIPE_GAP;
+
+    pipes.push({
+      x: logicalWidth + 20,
+      topHeight,
+      bottomY,
+      passed: false
+    });
+
+    // มีโอกาส 45% ที่จะมีปลาทูโบนัสลอยอยู่ตรงกลางช่องท่อ
+    if (Math.random() < 0.45) {
+      fishes.push({
+        x: logicalWidth + 20 + PIPE_WIDTH / 2,
+        y: topHeight + PIPE_GAP / 2,
+        collected: false,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  /**
+   * ตรวจสอบการชน (Hitbox ที่ยุติธรรมและเป็นมิตรกับผู้เล่น)
+   */
+  function checkCollisions() {
+    const groundY = LOGICAL_HEIGHT - GROUND_HEIGHT;
+    // ย่อกล่องชนของแมวให้เล็กกว่าตัวจริงเล็กน้อยเพื่อให้เล่นสนุกไม่หัวร้อน
+    const hitW = 26;
+    const hitH = 22;
+    const catLeft = cat.x - hitW / 2;
+    const catRight = cat.x + hitW / 2;
+    const catTop = cat.y - hitH / 2;
+    const catBottom = cat.y + hitH / 2;
+
+    // 1. ชนพื้นดิน
+    if (catBottom >= groundY) {
+      cat.y = groundY - hitH / 2;
+      triggerGameOver();
+      return;
+    }
+
+    // 2. ชนท่อ
+    for (const pipe of pipes) {
+      const pipeLeft = pipe.x + 2;
+      const pipeRight = pipe.x + PIPE_WIDTH - 2;
+
+      if (catRight > pipeLeft && catLeft < pipeRight) {
+        if (catTop < pipe.topHeight || catBottom > pipe.bottomY) {
+          triggerGameOver();
+          return;
+        }
+      }
+    }
+
+    // 3. เก็บปลาทูโบนัส
+    for (const fish of fishes) {
+      if (!fish.collected) {
+        const dx = cat.x - fish.x;
+        const dy = cat.y - fish.y;
+        if (Math.hypot(dx, dy) < 28) {
+          fish.collected = true;
+          score += 1;
+          updateScoreUI();
+          sound.playFish();
+          spawnParticles(fish.x, fish.y, '#ffd93b', 10);
+          floatingTexts.push({
+            x: fish.x,
+            y: fish.y - 10,
+            text: '+1 🐟',
+            life: 0.8
+          });
+        }
+      }
+    }
+  }
+
+  /**
+   * อัปเดตคะแนนบนหน้าจอพร้อมแอนิเมชันเด้ง
+   */
+  function updateScoreUI() {
+    liveScoreEl.textContent = score;
+    liveScoreEl.classList.remove('pop');
+    void liveScoreEl.offsetWidth; // trigger reflow
+    liveScoreEl.classList.add('pop');
+  }
+
+  /**
+   * จบเกมและคำนวณเหรียญรางวัล
+   */
+  function triggerGameOver() {
+    if (gameState === 'GAMEOVER') return;
+    gameState = 'GAMEOVER';
+    sound.playHit();
+    shakeTimer = 0.25;
+
+    // เอฟเฟกต์จอขาววาบ
+    flashScreen.style.opacity = '0.75';
+    setTimeout(() => {
+      flashScreen.style.opacity = '0';
+    }, 100);
+
+    // ตรวจสอบสถิติสูงสุด
+    let isNewBest = false;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem('flappy_cat_best', bestScore.toString());
+      isNewBest = true;
+    }
+
+    // แสดงผลบนป้ายคะแนน
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('bestScore').textContent = bestScore;
+    document.getElementById('homeBestScore').textContent = `🏆 สถิติสูงสุด: ${bestScore}`;
+    document.getElementById('newBestBadge').style.display = isNewBest ? 'inline-block' : 'none';
+
+    renderMedal(score);
+
+    setTimeout(() => {
+      liveScoreEl.style.display = 'none';
+      gameoverOverlay.classList.remove('hidden');
+    }, 380);
+  }
+
+  /**
+   * สร้างเหรียญรางวัลอุ้งเท้าแมวตามระดับคะแนน
+   */
+  function renderMedal(sc) {
+    const medalContainer = document.getElementById('medalContainer');
+    const medalName = document.getElementById('medalName');
+
+    let tier = null;
+    if (sc >= 40) {
+      tier = { name: 'แพลทินัม', bg: '#e0f2fe', border: '#38bdf8', paw: '#0284c7' };
+    } else if (sc >= 20) {
+      tier = { name: 'เหรียญทอง', bg: '#fef08a', border: '#eab308', paw: '#a16207' };
+    } else if (sc >= 10) {
+      tier = { name: 'เหรียญเงิน', bg: '#f1f5f9', border: '#94a3b8', paw: '#475569' };
+    } else if (sc >= 5) {
+      tier = { name: 'เหรียญทองแดง', bg: '#fed7aa', border: '#ea580c', paw: '#9a3412' };
+    }
+
+    if (!tier) {
+      medalContainer.style.background = '#c5be7c';
+      medalContainer.style.borderColor = '#8c8248';
+      medalContainer.innerHTML = `<span style="color:#8c8248;font-weight:800;font-size:22px;">?</span>`;
+      medalName.textContent = 'ต้องได้ 5+ คะแนน';
+      return;
+    }
+
+    medalContainer.style.background = tier.bg;
+    medalContainer.style.borderColor = tier.border;
+    medalName.textContent = tier.name;
+
+    // ไอคอนอุ้งเท้าแมวพิกเซล SVG
+    medalContainer.innerHTML = `
+      <svg width="42" height="42" viewBox="0 0 16 16" fill="none">
+        <rect x="6" y="8" width="4" height="4" fill="${tier.paw}"/>
+        <rect x="5" y="9" width="6" height="2" fill="${tier.paw}"/>
+        <rect x="3" y="5" width="2" height="2" fill="${tier.paw}"/>
+        <rect x="6" y="3" width="2" height="2" fill="${tier.paw}"/>
+        <rect x="9" y="3" width="2" height="2" fill="${tier.paw}"/>
+        <rect x="11" y="5" width="2" height="2" fill="${tier.paw}"/>
+      </svg>
+    `;
+  }
+
+  /**
+   * อัปเดตลอจิกในแต่ละเฟรม (Delta Time)
+   */
+  function update(dt) {
+    frameCount++;
+
+    // กระพริบตาแมวเป็นระยะ
+    cat.blinkTimer -= dt;
+    if (cat.blinkTimer <= 0) {
+      cat.isBlinking = !cat.isBlinking;
+      cat.blinkTimer = cat.isBlinking ? 0.14 : (2.2 + Math.random() * 2.5);
+    }
+
+    if (cat.wingTimer > 0) {
+      cat.wingTimer -= dt;
+    }
+
+    if (shakeTimer > 0) {
+      shakeTimer -= dt;
+    }
+
+    // โหมดหน้าแรก: แมวบินลอยตัวขึ้นลงนุ่มนวลและฉากหลังเลื่อนช้าๆ
+    if (gameState === 'START') {
+      groundScrollX += 95 * dt;
+      cityScrollX += 18 * dt;
+      cloudScrollX += 10 * dt;
+      cat.y = LOGICAL_HEIGHT * 0.45 + Math.sin(frameCount * 0.08) * 9;
+      cat.rotation = Math.sin(frameCount * 0.08) * 0.06;
+      return;
+    }
+
+    // โหมดกำลังเล่น
+    if (gameState === 'PLAYING') {
+      groundScrollX += PIPE_SPEED * dt;
+      cityScrollX += (PIPE_SPEED * 0.2) * dt;
+      cloudScrollX += (PIPE_SPEED * 0.09) * dt;
+
+      // ฟิสิกส์การตกและกระโดดของแมว
+      cat.vy += cat.gravity * dt;
+      cat.y += cat.vy * dt;
+
+      // ป้องกันไม่ให้บินทะลุขอบบนสุดของจอ
+      if (cat.y < 22) {
+        cat.y = 22;
+        cat.vy = 0;
+      }
+
+      // มุมเงยหน้าและก้มหน้าตามความเร็วแนวดิ่ง
+      if (cat.vy < 0) {
+        cat.rotation = Math.max(-0.42, cat.rotation - 6 * dt);
+      } else {
+        cat.rotation = Math.min(Math.PI / 2.2, cat.rotation + 2.8 * dt);
+      }
+
+      // ปล่อยท่อใหม่
+      pipeSpawnTimer -= dt;
+      if (pipeSpawnTimer <= 0) {
+        spawnPipe();
+        pipeSpawnTimer = PIPE_SPAWN_INTERVAL;
+      }
+
+      // เลื่อนท่อและนับคะแนน
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= PIPE_SPEED * dt;
+
+        // ผ่านกึ่งกลางท่อ -> ได้คะแนน!
+        if (!p.passed && p.x + PIPE_WIDTH / 2 < cat.x) {
+          p.passed = true;
+          score += 1;
+          updateScoreUI();
+          sound.playScore();
+        }
+
+        if (p.x + PIPE_WIDTH < -30) {
+          pipes.splice(i, 1);
+        }
+      }
+
+      // เลื่อนปลาทูโบนัส
+      for (let i = fishes.length - 1; i >= 0; i--) {
+        fishes[i].x -= PIPE_SPEED * dt;
+        if (fishes[i].x < -30 || fishes[i].collected) {
+          fishes.splice(i, 1);
+        }
+      }
+
+      checkCollisions();
+    } else if (gameState === 'GAMEOVER') {
+      // เมื่อชนท่อแล้ว แมวจะร่วงลงมาที่พื้นดิน
+      const groundY = LOGICAL_HEIGHT - GROUND_HEIGHT - 11;
+      if (cat.y < groundY) {
+        cat.vy += cat.gravity * dt;
+        cat.y = Math.min(groundY, cat.y + cat.vy * dt);
+        cat.rotation = Math.min(Math.PI / 2, cat.rotation + 5 * dt);
+      }
+    }
+
+    // อัปเดตอนุภาคและข้อความลอย
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 38 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+  }
+
+  /**
+   * วาดทุกอย่างลงบน Canvas
+   */
+  function draw() {
+    ctx.save();
+
+    // เอฟเฟกต์จอสั่นเล็กน้อยตอนชนท่อ
+    if (shakeTimer > 0) {
+      const dx = (Math.random() - 0.5) * 8;
+      const dy = (Math.random() - 0.5) * 8;
+      ctx.translate(dx, dy);
+    }
+
+    // 1. ฉากหลัง
+    drawBackground(ctx);
+
+    // 2. ท่อสีเขียว
+    for (const p of pipes) {
+      drawPixelPipe(ctx, Math.round(p.x), p.topHeight, p.bottomY);
+    }
+
+    // 3. ปลาทูโบนัส
+    for (const fish of fishes) {
+      if (!fish.collected) {
+        drawPixelFish(ctx, fish);
+      }
+    }
+
+    // 4. พื้นดินและแถบหญ้า
+    drawGround(ctx);
+
+    // 5. อนุภาคเอฟเฟกต์
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // 6. ตัวละครแมวเหมียวพิกเซล
+    const wingFrame = (cat.wingTimer > 0 || (gameState === 'START' && Math.floor(frameCount / 10) % 2 === 0)) ? 1 : 0;
+    drawPixelCat(ctx, cat.x, cat.y, cat.rotation, wingFrame, cat.isBlinking);
+
+    // 7. ข้อความลอย (+1 🐟)
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+      ctx.font = '800 16px Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#3a2618';
+      ctx.lineWidth = 4;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = '#ffd93b';
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  /**
+   * ลูปหลักของเกม 60fps
+   */
+  function gameLoop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+
+    requestAnimationFrame(gameLoop);
+  }
+
+  /**
+   * การเชื่อมต่อการควบคุม (เมาส์, สัมผัสหน้าจอ, คีย์บอร์ด และปุ่ม UI)
+   */
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (gameState === 'PLAYING') {
+      handleAction();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault();
+      if (gameState === 'START') {
+        startGame();
+      } else if (gameState === 'PLAYING') {
+        handleAction();
+      } else if (gameState === 'GAMEOVER' && !gameoverOverlay.classList.contains('hidden')) {
+        startGame();
+      }
+    }
+  });
+
+  startBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+  });
+
+  restartBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    startGame();
+  });
+
+  // ปุ่มเปิด/ปิดเสียง
+  soundToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const muted = sound.toggleMute();
+    document.getElementById('soundIconOn').style.display = muted ? 'none' : 'block';
+    document.getElementById('soundIconOff').style.display = muted ? 'block' : 'none';
+  });
+
+  // ปุ่มสลับกลางวัน/กลางคืน
+  themeToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    isNight = !isNight;
+    document.getElementById('sunIcon').style.display = isNight ? 'none' : 'block';
+    document.getElementById('moonIcon').style.display = isNight ? 'block' : 'none';
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  // เริ่มต้นระบบเมื่อโหลดหน้าเสร็จสมบูรณ์
+  window.onload = function () {
+    document.getElementById('homeBestScore').textContent = `🏆 สถิติสูงสุด: ${bestScore}`;
+    resizeCanvas();
+    requestAnimationFrame(gameLoop);
+  };
+</script>
+</body>
+</html>
